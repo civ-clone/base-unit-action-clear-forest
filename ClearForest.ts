@@ -1,3 +1,8 @@
+import { BusyContext } from '@civ-clone/core-unit/BusyRegistry';
+import {
+  PendingEffectRegistry,
+  instance as pendingEffectRegistryInstance,
+} from '@civ-clone/core-pending-effect';
 import {
   RuleRegistry,
   instance as ruleRegistryInstance,
@@ -38,9 +43,10 @@ export class ClearForest extends DelayedAction {
     unit: Unit,
     ruleRegistry: RuleRegistry = ruleRegistryInstance,
     terrainFeatureRegistry: TerrainFeatureRegistry = terrainFeatureRegistryInstance,
-    turn: Turn = turnInstance
+    turn: Turn = turnInstance,
+    pendingEffects: PendingEffectRegistry = pendingEffectRegistryInstance
   ) {
-    super(from, to, unit, ruleRegistry, turn);
+    super(from, to, unit, ruleRegistry, turn, pendingEffects);
   }
 
   perform(): void {
@@ -83,7 +89,18 @@ export class ClearForest extends DelayedAction {
 registerDelayedAction({
   BusyRule: ClearingForest,
   handler: COMPLETE,
-  action: (unit: Unit) => new ClearForest(unit.tile(), unit.tile(), unit),
+  // Built from the game the unit is loaded into, so finishing after a load asks that game's rules
+  //  (civ-clone/web-renderer#248).
+  action: (unit: Unit, context: BusyContext) =>
+    new ClearForest(
+      unit.tile(),
+      unit.tile(),
+      unit,
+      context.rules,
+      (context as { terrainFeatures?: TerrainFeatureRegistry }).terrainFeatures,
+      context.turn,
+      context.pendingEffects
+    ),
   complete: (unit, pendingEffect, action) => ClearForest.complete(action),
 });
 
